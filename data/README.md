@@ -2,9 +2,17 @@
 
 ## alcohol
 https://ourworldindata.org/grapher/total-alcohol-consumption-per-capita-litres-of-pure-alcohol
+- Each country is broken down by year, starting from 2000 to 2020. 
+- Each year has "alcohol consumption", which is the average of liters of pure alcohol per person
+- For example, in 2020, the US had an average of 9.9 liters of pur alcohol per person, which is equivalent to roughly 588 standard drinks 
+- Subjects are those 15+ in each respective country
 
 ## smoking
 https://ourworldindata.org/grapher/share-of-adults-who-smoke
+- Each country is broken down by year, with the date range being from 2000 to 2024. However, the only years with data are:
+2000, 2005, 2007, 2010, 2015, 2020, 2022, 2023, and 2024. 
+- Each year has "share of adults who smoke or use tabacco" which is a percentage of those who / total possible population
+- The total possible population are humans 15+
 
 ## gambling
 https://www.statista.com/outlook/amo/gambling/worldwide/#revenue
