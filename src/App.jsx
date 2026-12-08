@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as d3 from 'd3'
 import WorldMap from './components/WorldMap.jsx'
+import CountryTrend from './components/CountryTrend.jsx'
 
 const dataPath = `${import.meta.env.BASE_URL}data/`
 const gamblingColors = d3.quantize(d3.interpolateRgb('#e5f5dd', '#26863b'), 5)
@@ -10,17 +11,20 @@ const tobaccoColors = gamblingColors.map(color => {
   return red.formatHex()
 })
 const alcoholColors = ['#f7e473', '#f5bf36', '#de8f26', '#b04b2e', '#791c11', '#260e10']
-  .map(color => d3.interpolateRgb(color, 'white')(0.25))
+  .map(color => saturate(d3.interpolateRgb(color, 'white')(0.25)))
 const alcoholLightness = d3.quantize(d3.piecewise(d3.interpolateRgb, alcoholColors), 5)
   .map(color => d3.lab(color).l)
 
+function saturate(color, lightness = d3.lab(color).l) {
+  const adjusted = d3.hcl(color)
+  adjusted.l = lightness
+  adjusted.c *= 1.3
+  while (!adjusted.displayable()) adjusted.c *= 0.95
+  return adjusted.formatHex()
+}
+
 function matchAlcoholContrast(colors) {
-  return colors.map((color, i) => {
-    const adjusted = d3.hcl(color)
-    adjusted.l = alcoholLightness[i]
-    while (!adjusted.displayable()) adjusted.c *= 0.95
-    return adjusted.formatHex()
-  })
+  return colors.map((color, i) => saturate(color, alcoholLightness[i]))
 }
 
 const metrics = {
@@ -28,16 +32,19 @@ const metrics = {
     name: 'Alcohol',
     colors: alcoholColors,
     unit: 'Liters of pure alcohol consumed per person per year',
+    shortUnit: 'L/person',
   },
   smoking: {
     name: 'Tobacco',
     colors: matchAlcoholContrast(tobaccoColors),
     unit: 'Percent of people aged 15+ who smoke or use tobacco',
+    shortUnit: '%',
   },
   gambling: {
     name: 'Gambling',
     colors: matchAlcoholContrast(gamblingColors),
     unit: 'Percentage of people who gamble (minimum estimate)',
+    shortUnit: '%',
   },
 }
 
@@ -70,11 +77,14 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
-  const values = useMemo(() => new Map(
-    (data?.observations ?? [])
-      .filter(row => row.indicator === indicator && row.year === year && Number.isFinite(row.value))
-      .map(row => [row.iso3, row.value]),
-  ), [data, indicator, year])
+  const { values, trends } = useMemo(() => {
+    const history = (data?.observations ?? [])
+      .filter(row => row.indicator === indicator && row.year <= year && Number.isFinite(row.value))
+    return {
+      values: new Map(history.filter(row => row.year === year).map(row => [row.iso3, row.value])),
+      trends: d3.group(history, row => row.iso3),
+    }
+  }, [data, indicator, year])
 
   if (error) return <p role="alert">Unable to load map data.</p>
   if (!data) return null
@@ -106,6 +116,14 @@ export default function App() {
           <option key={key} value={key}>{metric.name}</option>
         ))}
       </select>
+      {hoveredCountry && (
+        <CountryTrend
+          country={hoveredCountry.name}
+          observations={trends.get(hoveredCountry.iso3) ?? []}
+          metric={metric}
+          year={year}
+        />
+      )}
     </>
   )
 }

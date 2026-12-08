@@ -5,12 +5,8 @@
   width: min(320px, calc(100% - 32px));
   box-sizing: border-box;
   padding: 12px;
-  border: 1px solid rgba(45, 35, 25, 0.2);
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(4px);
   color: #282828;
-  font: 12px sans-serif;
+  font-size: 12px;
 }
 
 .legend-unit {
@@ -20,7 +16,8 @@
 .legend-ranges {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 2px;
+  background-repeat: no-repeat;
+  background-size: 100% 16px;
 }
 
 .legend-range {
@@ -39,6 +36,14 @@
   height: 16px;
 }
 
+.legend-range:not(:last-child) .legend-swatch {
+  box-shadow: inset -1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.legend-range:has(+ .legend-range[aria-pressed='true']) .legend-swatch {
+  box-shadow: none;
+}
+
 .legend-range:hover .legend-swatch {
   outline: 1px solid #282828;
   outline-offset: -1px;
@@ -50,7 +55,7 @@
 
 .legend-range[aria-pressed='true'] .legend-swatch {
   outline: 2px solid #282828;
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .legend-footer {

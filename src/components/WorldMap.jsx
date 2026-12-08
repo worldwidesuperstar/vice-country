@@ -4,6 +4,8 @@ import MapLegend from './MapLegend.jsx'
 
 const initialZoom = 1.3
 const noData = '#dedede'
+const inertiaDuration = 220
+const maxInertiaDistance = 80
 
 export default function WorldMap({ world, values, colors, label, unit, hoveredCountry, onCountryHover, focusedRange, onRangeFocus }) {
   const svgRef = useRef(null)
@@ -50,19 +52,18 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
 
   const color = useMemo(() => {
     const domain = d3.scaleLinear().domain([0, d3.max(values.values()) || 1]).nice(4).domain()
-    const swatches = d3.quantize(d3.piecewise(d3.interpolateRgb, colors), 5)
-    return d3.scaleQuantize(domain, swatches).unknown(noData)
+    return d3.scaleSequential(d3.piecewise(d3.interpolateRgb, colors))
+      .domain(domain).clamp(true).unknown(noData)
   }, [values, colors])
-  const ranges = color.range().map(swatch => {
-    const [min, max] = color.invertExtent(swatch)
-    return { min, max, color: swatch }
+  const rangeIndex = d3.scaleQuantize(color.domain(), d3.range(5)).unknown(null)
+  const ranges = rangeIndex.range().map(i => {
+    const [min, max] = rangeIndex.invertExtent(i)
+    return { min, max }
   })
-  const focusedColor = ranges[focusedRange]?.color
   const hoveredFill = hoveredCountry ? d3.interpolateRgb(color(values.get(hoveredCountry.iso3)), 'white')(0.3) : null
 
   function focusRange(range) {
-    const nextColor = ranges[range]?.color
-    if (hoveredCountry && nextColor && color(values.get(hoveredCountry.iso3)) !== nextColor) {
+    if (hoveredCountry && range !== null && rangeIndex(values.get(hoveredCountry.iso3)) !== range) {
       onCountryHover(null)
     }
     onRangeFocus(range)
@@ -74,20 +75,63 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
     const { worldWidth, worldHeight } = layout
     const svg = d3.select(svgRef.current)
     const map = d3.select(mapRef.current)
+    let dragSamples = []
+
+    function recordDrag(transform) {
+      const time = performance.now()
+      dragSamples = dragSamples.filter(sample => time - sample.time <= 120)
+      dragSamples.push({ x: transform.x, y: transform.y, time })
+    }
 
     const zoom = d3.zoom().scaleExtent([1, 8])
       .translateExtent([[-Infinity, -4], [Infinity, worldHeight + 4]])
-      .on('zoom', ({ transform }) => {
+      .interpolate((a, b) => a[2] === b[2] ? d3.interpolateArray(a, b) : d3.interpolateZoom(a, b))
+      .on('start', ({ sourceEvent, transform }) => {
+        dragSamples = []
+        if (sourceEvent?.type === 'mousedown' ||
+            (sourceEvent?.type === 'touchstart' && sourceEvent.touches.length === 1)) {
+          recordDrag(transform)
+        }
+      })
+      .on('zoom', ({ sourceEvent, transform }) => {
+        if (dragSamples.length) {
+          if (sourceEvent?.type === 'mousemove' ||
+              (sourceEvent?.type === 'touchmove' && sourceEvent.touches.length === 1)) {
+            recordDrag(transform)
+          } else {
+            dragSamples = []
+          }
+        }
         const period = worldWidth * transform.k
         const x = ((transform.x % period) + period) % period
         map.attr('transform', `translate(${x},${transform.y}) scale(${transform.k})`)
+      })
+      .on('end', ({ sourceEvent, transform }) => {
+        const first = dragSamples[0]
+        const last = dragSamples.at(-1)
+        dragSamples = []
+        if (sourceEvent?.type !== 'mouseup' && sourceEvent?.type !== 'touchend') return
+        const now = performance.now()
+        if (!first || first === last || now - last.time > 85 ||
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+        const elapsed = Math.max(16, now - first.time)
+        const dx = last.x - first.x
+        const dy = last.y - first.y
+        const distance = Math.hypot(dx, dy)
+        const glide = Math.min(maxInertiaDistance, distance * 0.65, distance / elapsed * inertiaDuration / 2)
+        if (glide < 4) return
+        const factor = glide / distance / transform.k
+
+        svg.transition().duration(inertiaDuration).ease(d3.easeQuadOut)
+          .call(zoom.translateBy, dx * factor, dy * factor)
       })
 
     svg.call(zoom).call(zoom.transform, d3.zoomIdentity
       .translate((width - worldWidth * initialZoom) / 2, (height - worldHeight * initialZoom) / 2)
       .scale(initialZoom))
 
-    return () => svg.on('.zoom', null)
+    return () => svg.interrupt().on('.zoom', null)
   }, [layout, size])
 
   return (
@@ -104,14 +148,16 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
             {[-1, 0, 1].map(copy => (
               <g key={copy} transform={`translate(${copy * layout.worldWidth},0)`}>
                 {layout.shapes.map(shape => {
-                  const fill = color(values.get(shape.code))
-                  const selectable = !focusedColor || fill === focusedColor
+                  const value = values.get(shape.code)
+                  const fill = color(value)
+                  const inRange = focusedRange === null || rangeIndex(value) === focusedRange
+                  const selectable = value != null && inRange
                   return (
                     <path
                       key={shape.id}
                       d={shape.path}
                       fill={selectable && hoveredCountry?.iso3 === shape.code ? hoveredFill : fill}
-                      opacity={selectable ? 1 : 0.2}
+                      opacity={inRange ? 1 : 0.2}
                       pointerEvents={selectable ? 'visiblePainted' : 'none'}
                       vectorEffect="non-scaling-stroke"
                       onPointerEnter={selectable ? () => onCountryHover({ iso3: shape.code, name: shape.name }) : undefined}
@@ -127,7 +173,7 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
         )}
       </svg>
       {layout && (
-        <MapLegend ranges={ranges} unit={unit} noData={noData} focusedRange={focusedRange} onRangeFocus={focusRange} />
+        <MapLegend ranges={ranges} colors={colors} unit={unit} noData={noData} focusedRange={focusedRange} onRangeFocus={focusRange} />
       )}
     </div>
   )

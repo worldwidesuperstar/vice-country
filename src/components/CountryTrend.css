@@ -1,0 +1,24 @@
+.country-trend {
+  position: absolute;
+  left: 16px;
+  top: 48px;
+  width: min(320px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 12px;
+  color: #282828;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.country-trend strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.country-trend svg {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  font-size: 10px;
+}

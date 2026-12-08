@@ -3,13 +3,13 @@ import './MapLegend.css'
 
 const formatValue = format('~g')
 
-export default function MapLegend({ ranges, unit, noData, focusedRange, onRangeFocus }) {
+export default function MapLegend({ ranges, colors, unit, noData, focusedRange, onRangeFocus }) {
 
   return (
-    <div className="map-legend" role="group" aria-label="Focus countries by value range">
+    <div className="map-legend glass-panel" role="group" aria-label="Focus countries by value range">
       <p className="legend-unit">{unit}</p>
-      <div className="legend-ranges">
-        {ranges.map(({ min, max, color }, i) => (
+      <div className="legend-ranges" style={{ backgroundImage: `linear-gradient(to right, ${colors.join(', ')})` }}>
+        {ranges.map(({ min, max }, i) => (
           <button
             key={i}
             type="button"
@@ -18,7 +18,7 @@ export default function MapLegend({ ranges, unit, noData, focusedRange, onRangeF
             aria-pressed={focusedRange === i}
             onClick={() => onRangeFocus(focusedRange === i ? null : i)}
           >
-            <span className="legend-swatch" style={{ backgroundColor: color }} />
+            <span className="legend-swatch" />
             <span>{formatValue(min)}–{formatValue(max)}</span>
           </button>
         ))}
