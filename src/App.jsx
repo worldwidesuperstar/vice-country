@@ -3,20 +3,40 @@ import * as d3 from 'd3'
 import WorldMap from './components/WorldMap.jsx'
 
 const dataPath = `${import.meta.env.BASE_URL}data/`
+const gamblingColors = d3.quantize(d3.interpolateRgb('#e5f5dd', '#26863b'), 5)
+const tobaccoColors = gamblingColors.map(color => {
+  const red = d3.hsl(color)
+  red.h = 0
+  return red.formatHex()
+})
+const alcoholColors = ['#f7e473', '#f5bf36', '#de8f26', '#b04b2e', '#791c11', '#260e10']
+  .map(color => d3.interpolateRgb(color, 'white')(0.25))
+const alcoholLightness = d3.quantize(d3.piecewise(d3.interpolateRgb, alcoholColors), 5)
+  .map(color => d3.lab(color).l)
+
+function matchAlcoholContrast(colors) {
+  return colors.map((color, i) => {
+    const adjusted = d3.hcl(color)
+    adjusted.l = alcoholLightness[i]
+    while (!adjusted.displayable()) adjusted.c *= 0.95
+    return adjusted.formatHex()
+  })
+}
+
 const metrics = {
   alcohol: {
     name: 'Alcohol',
-    colors: ['#f7e473', '#f5bf36', '#de8f26', '#b04b2e', '#791c11', '#260e10'],
+    colors: alcoholColors,
     unit: 'Liters of pure alcohol consumed per person per year',
   },
   smoking: {
     name: 'Tobacco',
-    colors: ['#fff2f2', '#c80000'],
+    colors: matchAlcoholContrast(tobaccoColors),
     unit: 'Percent of people aged 15+ who smoke or use tobacco',
   },
   gambling: {
     name: 'Gambling',
-    colors: ['#e5f5dd', '#26863b'],
+    colors: matchAlcoholContrast(gamblingColors),
     unit: 'Percentage of people who gamble (minimum estimate)',
   },
 }
