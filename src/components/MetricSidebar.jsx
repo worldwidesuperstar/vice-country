@@ -36,9 +36,13 @@ export default function MetricSidebar({ metrics, indicator, onIndicatorChange, s
             aria-pressed={indicator === key}
             onClick={() => onIndicatorChange(key)}
           >
-            <svg className="vice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={viceIcons[key]} />
-            </svg>
+            {key === 'compound' ? (
+              <span className="vice-icon compound-icon" aria-hidden="true">😈</span>
+            ) : (
+              <svg className="vice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={viceIcons[key]} />
+              </svg>
+            )}
             {metric.name}
           </button>
         ))}

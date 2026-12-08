@@ -3,7 +3,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: min(224px, calc(100% - 32px));
+  width: min(256px, calc(100% - 32px));
   box-sizing: border-box;
   padding: 14px;
   color: #282828;
@@ -109,6 +109,13 @@
   width: 18px;
   height: 18px;
   flex-shrink: 0;
+}
+
+.compound-icon {
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  line-height: 1;
 }
 
 .vice-button {

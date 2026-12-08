@@ -11,6 +11,11 @@ const tobaccoColors = gamblingColors.map(color => {
   red.h = 0
   return red.formatHex()
 })
+const compoundColors = gamblingColors.map(color => {
+  const purple = d3.hsl(color)
+  purple.h = 270
+  return purple.formatHex()
+})
 const alcoholColors = ['#f7e473', '#f5bf36', '#de8f26', '#b04b2e', '#791c11', '#260e10']
   .map(color => saturate(d3.interpolateRgb(color, 'white')(0.25)))
 const alcoholLightness = d3.quantize(d3.piecewise(d3.interpolateRgb, alcoholColors), 5)
@@ -47,6 +52,12 @@ const metrics = {
     unit: 'Percentage of people who gamble (minimum estimate)',
     shortUnit: '%',
   },
+  compound: {
+    name: 'COMPOUND DEGENERACY',
+    colors: matchAlcoholContrast(compoundColors),
+    unit: 'Average percentile across available vices (minimum 2)',
+    domain: [0, 100],
+  },
 }
 
 export default function App() {
@@ -70,8 +81,17 @@ export default function App() {
         year: Number(row.year),
         value: row.value.trim() === '' ? null : Number(row.value),
       })),
-    ]).then(([world, observations]) => {
-      if (!controller.signal.aborted) setData({ world, observations })
+      d3.csv(`${dataPath}country-compound.csv`, options, row => ({
+        iso3: row.iso3,
+        year: Number(row.year),
+        alcohol_percentile: row.alcohol_percentile === '' ? null : Number(row.alcohol_percentile),
+        smoking_percentile: row.smoking_percentile === '' ? null : Number(row.smoking_percentile),
+        gambling_percentile: row.gambling_percentile === '' ? null : Number(row.gambling_percentile),
+        compound_degeneracy: Number(row.compound_degeneracy),
+        metric_count: Number(row.metric_count),
+      })),
+    ]).then(([world, observations, compoundScores]) => {
+      if (!controller.signal.aborted) setData({ world, observations, compoundScores })
     }).catch(error => {
       if (!controller.signal.aborted) setError(error)
     })
@@ -80,6 +100,15 @@ export default function App() {
   }, [])
 
   const { values, trends } = useMemo(() => {
+    if (indicator === 'compound') {
+      return {
+        values: new Map((data?.compoundScores ?? [])
+          .filter(row => row.year === year && Number.isFinite(row.compound_degeneracy))
+          .map(row => [row.iso3, row.compound_degeneracy])),
+        trends: new Map(),
+      }
+    }
+
     const history = (data?.observations ?? [])
       .filter(row => row.indicator === indicator && row.year <= year && Number.isFinite(row.value))
     return {
@@ -97,6 +126,7 @@ export default function App() {
         world={data.world}
         values={values}
         colors={metric.colors}
+        domain={metric.domain}
         hoveredCountry={hoveredCountry}
         onCountryHover={setHoveredCountry}
         focusedRange={focusedRange}
@@ -116,7 +146,7 @@ export default function App() {
           setHoveredCountry(null)
         }}
       />
-      {hoveredCountry && (
+      {hoveredCountry && indicator !== 'compound' && (
         <CountryTrend
           country={hoveredCountry.name}
           flagCode={hoveredCountry.flagCode}

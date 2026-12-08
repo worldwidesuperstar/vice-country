@@ -15,13 +15,25 @@
 }
 
 .legend-ranges {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  background-repeat: no-repeat;
-  background-size: 100% 16px;
+}
+
+.legend-gradient {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 16px;
+  pointer-events: none;
+}
+
+.legend-gradient stop {
+  transition: stop-color var(--transition-panel);
 }
 
 .legend-range {
+  position: relative;
   display: grid;
   gap: 5px;
   padding: 0;
@@ -35,6 +47,14 @@
 .legend-swatch {
   display: block;
   height: 16px;
+}
+
+.legend-range:first-of-type .legend-swatch {
+  border-radius: 8px 0 0 8px;
+}
+
+.legend-range:last-child .legend-swatch {
+  border-radius: 0 8px 8px 0;
 }
 
 .legend-range:not(:last-child) .legend-swatch {

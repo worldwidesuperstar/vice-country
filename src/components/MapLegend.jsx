@@ -1,14 +1,27 @@
-import { format } from 'd3'
+import { useId } from 'react'
+import { format, interpolateRgb, piecewise, quantize } from 'd3'
 import './MapLegend.css'
 
 const formatValue = format('~g')
 
 export default function MapLegend({ ranges, colors, unit, noData, focusedRange, onRangeFocus }) {
+  const gradientId = useId()
+  const stops = quantize(piecewise(interpolateRgb, colors), 21)
 
   return (
     <div className="map-legend glass-panel" role="group" aria-label="Focus countries by value range">
       <p className="legend-unit">{unit}</p>
-      <div className="legend-ranges" style={{ backgroundImage: `linear-gradient(to right, ${colors.join(', ')})` }}>
+      <div className="legend-ranges">
+        <svg className="legend-gradient" aria-hidden="true">
+          <defs>
+            <linearGradient id={gradientId}>
+              {stops.map((color, i) => (
+                <stop key={i} offset={i / (stops.length - 1)} stopColor={color} />
+              ))}
+            </linearGradient>
+          </defs>
+          <rect width="100%" height="100%" rx={8} fill={`url(#${gradientId})`} />
+        </svg>
         {ranges.map(({ min, max }, i) => (
           <button
             key={i}

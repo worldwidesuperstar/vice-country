@@ -10,7 +10,7 @@ const noData = '#dedede'
 const inertiaDuration = 220
 const maxInertiaDistance = 80
 
-export default function WorldMap({ world, values, colors, label, unit, hoveredCountry, onCountryHover, focusedRange, onRangeFocus, sidebarRef }) {
+export default function WorldMap({ world, values, colors, domain, label, unit, hoveredCountry, onCountryHover, focusedRange, onRangeFocus, sidebarRef }) {
   const svgRef = useRef(null)
   const mapRef = useRef(null)
   const zoomRef = useRef(null)
@@ -59,10 +59,10 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
   }, [world, size])
 
   const color = useMemo(() => {
-    const domain = d3.scaleLinear().domain([0, d3.max(values.values()) || 1]).nice(4).domain()
+    const valueDomain = domain ?? d3.scaleLinear().domain([0, d3.max(values.values()) || 1]).nice(4).domain()
     return d3.scaleSequential(d3.piecewise(d3.interpolateRgb, colors))
-      .domain(domain).clamp(true).unknown(noData)
-  }, [values, colors])
+      .domain(valueDomain).clamp(true).unknown(noData)
+  }, [values, colors, domain])
   const rangeIndex = d3.scaleQuantize(color.domain(), d3.range(5)).unknown(null)
   const ranges = rangeIndex.range().map(i => {
     const [min, max] = rangeIndex.invertExtent(i)
