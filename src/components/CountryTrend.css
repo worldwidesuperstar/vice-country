@@ -1,19 +1,31 @@
 .country-trend {
-  position: absolute;
-  left: 16px;
-  top: 48px;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
   width: min(320px, calc(100% - 32px));
   box-sizing: border-box;
   padding: 12px;
   color: #282828;
   font-size: 12px;
+  border-radius: 16px;
   pointer-events: none;
+  visibility: hidden;
 }
 
 .country-trend strong {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin-bottom: 4px;
   font-size: 14px;
+}
+
+.country-trend .country-flag {
+  width: 20px;
+  height: 15px;
+  flex-shrink: 0;
+  background-color: #dedede;
 }
 
 .country-trend svg {

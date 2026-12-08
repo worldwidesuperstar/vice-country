@@ -1,0 +1,40 @@
+.map-zoom-controls {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  border-radius: 12px;
+  overflow: hidden;
+  color: #282828;
+}
+
+.map-zoom-controls button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.map-zoom-controls button + button {
+  border-top: 1px solid rgba(45, 35, 25, 0.15);
+}
+
+.map-zoom-controls button:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.map-zoom-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.map-zoom-controls svg {
+  width: 20px;
+  height: 20px;
+}

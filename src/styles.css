@@ -1,3 +1,17 @@
+:root {
+  --transition-fast: 150ms ease-out;
+  --transition-panel: 240ms ease-in-out;
+  --transition-enter: 500ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-fast: 0ms;
+    --transition-panel: 0ms;
+    --transition-enter: 0ms;
+  }
+}
+
 body {
   font-family: ui-rounded, 'Hiragino Maru Gothic ProN', Quicksand, Comfortaa, Manjari, 'Arial Rounded MT', 'Arial Rounded MT Bold', Calibri, source-sans-pro, sans-serif;
   font-weight: normal;
@@ -9,8 +23,16 @@ button, select, input, textarea {
 
 .glass-panel {
   border: 1px solid rgba(45, 35, 25, 0.2);
-  border-radius: 16px;
   background: rgba(255, 255, 255, 0.78);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
+}
+
+.world-map-content {
+  animation: map-fade-in var(--transition-enter) both;
+}
+
+@keyframes map-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }

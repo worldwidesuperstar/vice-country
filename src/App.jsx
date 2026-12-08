@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as d3 from 'd3'
 import WorldMap from './components/WorldMap.jsx'
 import CountryTrend from './components/CountryTrend.jsx'
+import MetricSidebar from './components/MetricSidebar.jsx'
 
 const dataPath = `${import.meta.env.BASE_URL}data/`
 const gamblingColors = d3.quantize(d3.interpolateRgb('#e5f5dd', '#26863b'), 5)
@@ -54,6 +55,7 @@ export default function App() {
   const [hoveredCountry, setHoveredCountry] = useState(null)
   const [focusedRange, setFocusedRange] = useState(null)
   const [indicator, setIndicator] = useState('alcohol')
+  const sidebarRef = useRef(null)
   const metric = metrics[indicator]
   const year = 2020
 
@@ -101,27 +103,28 @@ export default function App() {
         onRangeFocus={setFocusedRange}
         label={`${metric.name} by country in ${year}`}
         unit={metric.unit}
+        sidebarRef={sidebarRef}
       />
-      <select
-        className="metric-select"
-        aria-label="Data metric"
-        value={indicator}
-        onChange={event => {
-          setIndicator(event.target.value)
+      <MetricSidebar
+        sidebarRef={sidebarRef}
+        metrics={metrics}
+        indicator={indicator}
+        onIndicatorChange={next => {
+          if (next === indicator) return
+          setIndicator(next)
           setFocusedRange(null)
           setHoveredCountry(null)
         }}
-      >
-        {Object.entries(metrics).map(([key, metric]) => (
-          <option key={key} value={key}>{metric.name}</option>
-        ))}
-      </select>
+      />
       {hoveredCountry && (
         <CountryTrend
           country={hoveredCountry.name}
+          flagCode={hoveredCountry.flagCode}
           observations={trends.get(hoveredCountry.iso3) ?? []}
           metric={metric}
           year={year}
+          pointer={hoveredCountry.pointer}
+          sidebarRef={sidebarRef}
         />
       )}
     </>

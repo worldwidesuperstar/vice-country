@@ -1,16 +1,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as d3 from 'd3'
 import MapLegend from './MapLegend.jsx'
+import MapZoomControls from './MapZoomControls.jsx'
 
 const initialZoom = 1.3
+const minZoom = 1
+const maxZoom = 8
 const noData = '#dedede'
 const inertiaDuration = 220
 const maxInertiaDistance = 80
 
-export default function WorldMap({ world, values, colors, label, unit, hoveredCountry, onCountryHover, focusedRange, onRangeFocus }) {
+export default function WorldMap({ world, values, colors, label, unit, hoveredCountry, onCountryHover, focusedRange, onRangeFocus, sidebarRef }) {
   const svgRef = useRef(null)
   const mapRef = useRef(null)
+  const zoomRef = useRef(null)
+  const zoomTargetRef = useRef(null)
+  const navigatingRef = useRef(false)
   const [size, setSize] = useState(null)
+  const [zoomLimits, setZoomLimits] = useState({ min: false, max: false })
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -43,6 +50,7 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
         id: properties.ADM0_A3,
         code: properties.ISO_A3 === '-99' ? properties.ADM0_A3 : properties.ISO_A3,
         name: properties.NAME_EN || properties.NAME,
+        flagCode: [properties.ISO_A2, properties.ISO_A2_EH].find(code => /^[A-Z]{2}$/.test(code))?.toLowerCase(),
         path: path(country),
       }
     })
@@ -69,6 +77,35 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
     onRangeFocus(range)
   }
 
+  function hoverShape(event, shape) {
+    if (navigatingRef.current || hoveredCountry?.iso3 === shape.code) return
+    onCountryHover({
+      iso3: shape.code,
+      name: shape.name,
+      flagCode: shape.flagCode,
+      pointer: { x: event.clientX, y: event.clientY },
+    })
+  }
+
+  function changeZoom(factor) {
+    const zoom = zoomRef.current
+    if (!zoom) return
+    const current = zoomTargetRef.current ?? d3.zoomTransform(svgRef.current).k
+    const target = Math.max(minZoom, Math.min(maxZoom, current * factor))
+    const svg = d3.select(svgRef.current).interrupt()
+    const sidebarWidth = Math.max(0, sidebarRef.current?.getBoundingClientRect().right ?? 0)
+    const center = [(size.width + sidebarWidth) / 2, size.height / 2]
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      svg.call(zoom.scaleTo, target, center)
+    } else {
+      zoomTargetRef.current = target
+      svg.transition().duration(240).ease(d3.easeCubicOut)
+        .call(zoom.scaleTo, target, center)
+        .on('end.controls interrupt.controls cancel.controls', () => { zoomTargetRef.current = null })
+    }
+  }
+
   useLayoutEffect(() => {
     if (!layout) return
     const { width, height } = size
@@ -76,6 +113,7 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
     const svg = d3.select(svgRef.current)
     const map = d3.select(mapRef.current)
     let dragSamples = []
+    let previousLimits = null
 
     function recordDrag(transform) {
       const time = performance.now()
@@ -83,7 +121,7 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
       dragSamples.push({ x: transform.x, y: transform.y, time })
     }
 
-    const zoom = d3.zoom().scaleExtent([1, 8])
+    const zoom = d3.zoom().scaleExtent([minZoom, maxZoom])
       .translateExtent([[-Infinity, -4], [Infinity, worldHeight + 4]])
       .interpolate((a, b) => a[2] === b[2] ? d3.interpolateArray(a, b) : d3.interpolateZoom(a, b))
       .on('start', ({ sourceEvent, transform }) => {
@@ -94,6 +132,15 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
         }
       })
       .on('zoom', ({ sourceEvent, transform }) => {
+        if (!navigatingRef.current) {
+          navigatingRef.current = true
+          onCountryHover(null)
+        }
+        const limits = { min: transform.k <= minZoom + 0.000001, max: transform.k >= maxZoom - 0.000001 }
+        if (limits.min !== previousLimits?.min || limits.max !== previousLimits?.max) {
+          previousLimits = limits
+          setZoomLimits(limits)
+        }
         if (dragSamples.length) {
           if (sourceEvent?.type === 'mousemove' ||
               (sourceEvent?.type === 'touchmove' && sourceEvent.touches.length === 1)) {
@@ -107,6 +154,7 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
         map.attr('transform', `translate(${x},${transform.y}) scale(${transform.k})`)
       })
       .on('end', ({ sourceEvent, transform }) => {
+        navigatingRef.current = false
         const first = dragSamples[0]
         const last = dragSamples.at(-1)
         dragSamples = []
@@ -127,12 +175,17 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
           .call(zoom.translateBy, dx * factor, dy * factor)
       })
 
+    zoomRef.current = zoom
     svg.call(zoom).call(zoom.transform, d3.zoomIdentity
       .translate((width - worldWidth * initialZoom) / 2, (height - worldHeight * initialZoom) / 2)
       .scale(initialZoom))
 
-    return () => svg.interrupt().on('.zoom', null)
-  }, [layout, size])
+    return () => {
+      svg.interrupt().on('.zoom', null)
+      zoomRef.current = null
+      zoomTargetRef.current = null
+    }
+  }, [layout, size, onCountryHover])
 
   return (
     <div className="map-container">
@@ -144,7 +197,7 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
         aria-label={label}
       >
         {layout && (
-          <g ref={mapRef} stroke="white" strokeWidth={0.5}>
+          <g ref={mapRef} className="world-map-content" stroke="white" strokeWidth={0.5}>
             {[-1, 0, 1].map(copy => (
               <g key={copy} transform={`translate(${copy * layout.worldWidth},0)`}>
                 {layout.shapes.map(shape => {
@@ -160,11 +213,11 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
                       opacity={inRange ? 1 : 0.2}
                       pointerEvents={selectable ? 'visiblePainted' : 'none'}
                       vectorEffect="non-scaling-stroke"
-                      onPointerEnter={selectable ? () => onCountryHover({ iso3: shape.code, name: shape.name }) : undefined}
+                      aria-label={shape.name}
+                      onPointerEnter={selectable ? event => hoverShape(event, shape) : undefined}
+                      onPointerMove={selectable ? event => hoverShape(event, shape) : undefined}
                       onPointerLeave={() => onCountryHover(null)}
-                    >
-                      <title>{shape.name}</title>
-                    </path>
+                    />
                   )
                 })}
               </g>
@@ -173,7 +226,10 @@ export default function WorldMap({ world, values, colors, label, unit, hoveredCo
         )}
       </svg>
       {layout && (
-        <MapLegend ranges={ranges} colors={colors} unit={unit} noData={noData} focusedRange={focusedRange} onRangeFocus={focusRange} />
+        <>
+          <MapZoomControls onZoom={changeZoom} atMin={zoomLimits.min} atMax={zoomLimits.max} />
+          <MapLegend ranges={ranges} colors={colors} unit={unit} noData={noData} focusedRange={focusedRange} onRangeFocus={focusRange} />
+        </>
       )}
     </div>
   )
