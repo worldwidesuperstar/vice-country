@@ -5,7 +5,7 @@ import MapLegend from './MapLegend.jsx'
 const initialZoom = 1.3
 const noData = '#dedede'
 
-export default function WorldMap({ world, values, colors, label, unit }) {
+export default function WorldMap({ world, values, colors, label, unit, hoveredCountry, onCountryHover, focusedRange, onRangeFocus }) {
   const svgRef = useRef(null)
   const mapRef = useRef(null)
   const [size, setSize] = useState(null)
@@ -48,8 +48,25 @@ export default function WorldMap({ world, values, colors, label, unit }) {
     return { worldWidth, worldHeight, shapes }
   }, [world, size])
 
-  const axis = useMemo(() => d3.scaleLinear([0, d3.max(values.values()) || 1], [0, 180]).nice(4), [values])
-  const color = d3.scaleSequential(axis.domain(), d3.piecewise(d3.interpolateRgb, colors)).unknown(noData)
+  const color = useMemo(() => {
+    const domain = d3.scaleLinear().domain([0, d3.max(values.values()) || 1]).nice(4).domain()
+    const swatches = d3.quantize(d3.piecewise(d3.interpolateRgb, colors), 5)
+    return d3.scaleQuantize(domain, swatches).unknown(noData)
+  }, [values, colors])
+  const ranges = color.range().map(swatch => {
+    const [min, max] = color.invertExtent(swatch)
+    return { min, max, color: swatch }
+  })
+  const focusedColor = ranges[focusedRange]?.color
+  const hoveredFill = hoveredCountry ? d3.interpolateRgb(color(values.get(hoveredCountry.iso3)), 'white')(0.3) : null
+
+  function focusRange(range) {
+    const nextColor = ranges[range]?.color
+    if (hoveredCountry && nextColor && color(values.get(hoveredCountry.iso3)) !== nextColor) {
+      onCountryHover(null)
+    }
+    onRangeFocus(range)
+  }
 
   useLayoutEffect(() => {
     if (!layout) return
@@ -74,34 +91,44 @@ export default function WorldMap({ world, values, colors, label, unit }) {
   }, [layout, size])
 
   return (
-    <svg
-      ref={svgRef}
-      className="world-map"
-      viewBox={size ? `0 0 ${size.width} ${size.height}` : undefined}
-      role="img"
-      aria-label={label}
-    >
-      {layout && (
-        <>
+    <div className="map-container">
+      <svg
+        ref={svgRef}
+        className="world-map"
+        viewBox={size ? `0 0 ${size.width} ${size.height}` : undefined}
+        role="img"
+        aria-label={label}
+      >
+        {layout && (
           <g ref={mapRef} stroke="white" strokeWidth={0.5}>
             {[-1, 0, 1].map(copy => (
               <g key={copy} transform={`translate(${copy * layout.worldWidth},0)`}>
-                {layout.shapes.map(shape => (
-                  <path
-                    key={shape.id}
-                    d={shape.path}
-                    fill={color(values.get(shape.code))}
-                    vectorEffect="non-scaling-stroke"
-                  >
-                    <title>{shape.name}</title>
-                  </path>
-                ))}
+                {layout.shapes.map(shape => {
+                  const fill = color(values.get(shape.code))
+                  const selectable = !focusedColor || fill === focusedColor
+                  return (
+                    <path
+                      key={shape.id}
+                      d={shape.path}
+                      fill={selectable && hoveredCountry?.iso3 === shape.code ? hoveredFill : fill}
+                      opacity={selectable ? 1 : 0.2}
+                      pointerEvents={selectable ? 'visiblePainted' : 'none'}
+                      vectorEffect="non-scaling-stroke"
+                      onPointerEnter={selectable ? () => onCountryHover({ iso3: shape.code, name: shape.name }) : undefined}
+                      onPointerLeave={() => onCountryHover(null)}
+                    >
+                      <title>{shape.name}</title>
+                    </path>
+                  )
+                })}
               </g>
             ))}
           </g>
-          <MapLegend axis={axis} colors={colors} unit={unit} noData={noData} y={size.height - 42} />
-        </>
+        )}
+      </svg>
+      {layout && (
+        <MapLegend ranges={ranges} unit={unit} noData={noData} focusedRange={focusedRange} onRangeFocus={focusRange} />
       )}
-    </svg>
+    </div>
   )
 }

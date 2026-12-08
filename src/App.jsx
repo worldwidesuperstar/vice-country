@@ -3,12 +3,31 @@ import * as d3 from 'd3'
 import WorldMap from './components/WorldMap.jsx'
 
 const dataPath = `${import.meta.env.BASE_URL}data/`
-const alcoholColors = ['#f7e473', '#f5bf36', '#de8f26', '#b04b2e', '#791c11', '#260e10']
+const metrics = {
+  alcohol: {
+    name: 'Alcohol',
+    colors: ['#f7e473', '#f5bf36', '#de8f26', '#b04b2e', '#791c11', '#260e10'],
+    unit: 'Liters of pure alcohol consumed per person per year',
+  },
+  smoking: {
+    name: 'Tobacco',
+    colors: ['#fff2f2', '#c80000'],
+    unit: 'Percent of people aged 15+ who smoke or use tobacco',
+  },
+  gambling: {
+    name: 'Gambling',
+    colors: ['#e5f5dd', '#26863b'],
+    unit: 'Percentage of people who gamble (minimum estimate)',
+  },
+}
 
 export default function App() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const indicator = 'alcohol'
+  const [hoveredCountry, setHoveredCountry] = useState(null)
+  const [focusedRange, setFocusedRange] = useState(null)
+  const [indicator, setIndicator] = useState('alcohol')
+  const metric = metrics[indicator]
   const year = 2020
 
   useEffect(() => {
@@ -41,12 +60,32 @@ export default function App() {
   if (!data) return null
 
   return (
-    <WorldMap
-      world={data.world}
-      values={values}
-      colors={alcoholColors}
-      label={`Alcohol consumption by country in ${year}`}
-      unit="Liters of pure alcohol per person aged 15+"
-    />
+    <>
+      <WorldMap
+        world={data.world}
+        values={values}
+        colors={metric.colors}
+        hoveredCountry={hoveredCountry}
+        onCountryHover={setHoveredCountry}
+        focusedRange={focusedRange}
+        onRangeFocus={setFocusedRange}
+        label={`${metric.name} by country in ${year}`}
+        unit={metric.unit}
+      />
+      <select
+        className="metric-select"
+        aria-label="Data metric"
+        value={indicator}
+        onChange={event => {
+          setIndicator(event.target.value)
+          setFocusedRange(null)
+          setHoveredCountry(null)
+        }}
+      >
+        {Object.entries(metrics).map(([key, metric]) => (
+          <option key={key} value={key}>{metric.name}</option>
+        ))}
+      </select>
+    </>
   )
 }
