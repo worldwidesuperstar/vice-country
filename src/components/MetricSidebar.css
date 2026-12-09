@@ -1,5 +1,7 @@
 .metric-sidebar {
   position: absolute;
+  display: flex;
+  flex-direction: column;
   top: 0;
   bottom: 0;
   left: 0;
@@ -76,9 +78,13 @@
 }
 
 .vice-options {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 4px;
   margin-top: 16px;
+  overflow-y: auto;
 }
 
 .sidebar-heading h1, .vice-options {
@@ -91,6 +97,7 @@
 }
 
 .vice-button {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;

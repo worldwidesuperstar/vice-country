@@ -18,7 +18,6 @@ def percentile_ranks(values):
     for rank, value in enumerate(sorted(values.values())):
         positions[value].append(rank)
 
-    # Tied values share their average rank, scaled from 0 to 100.
     return {
         code: 100 * mean(positions[value]) / (len(values) - 1)
         for code, value in values.items()

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CountryRankings from './CountryRankings.jsx'
 import './MetricSidebar.css'
 
 const viceIcons = {
@@ -7,7 +8,7 @@ const viceIcons = {
   gambling: 'M12 2v20 M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H7',
 }
 
-export default function MetricSidebar({ metrics, indicator, onIndicatorChange, sidebarRef }) {
+export default function MetricSidebar({ metrics, indicator, onIndicatorChange, sidebarRef, world, values, rangeIndex, focusedRange, onCountrySelect }) {
   const [collapsed, setCollapsed] = useState(false)
 
   return (
@@ -46,6 +47,7 @@ export default function MetricSidebar({ metrics, indicator, onIndicatorChange, s
             {metric.name}
           </button>
         ))}
+        <CountryRankings world={world} values={values} metric={metrics[indicator]} rangeIndex={rangeIndex} focusedRange={focusedRange} onCountrySelect={onCountrySelect} />
       </div>
     </aside>
   )

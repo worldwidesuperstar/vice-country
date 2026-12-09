@@ -1,0 +1,6 @@
+.country-flag.fi {
+  width: 20px;
+  height: 15px;
+  flex-shrink: 0;
+  background-color: #dedede;
+}

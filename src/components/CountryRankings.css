@@ -1,0 +1,156 @@
+.country-rankings {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  gap: 14px;
+  margin-top: 14px;
+  font-size: 12px;
+}
+
+.ranking-section h2 {
+  margin: 0 8px 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #555;
+}
+
+.ranking-section ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.country-link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ranking-row {
+  border-radius: 8px;
+  transition: background-color var(--transition-fast);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+}
+
+.ranking-value {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ranking-table-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+.ranking-search {
+  box-sizing: border-box;
+  width: calc(100% - 16px);
+  padding: 7px 8px;
+  margin: 0 8px 7px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.55);
+  color: inherit;
+  font-size: inherit;
+}
+
+.ranking-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 120px;
+  height: 0;
+  width: 100%;
+  font-size: inherit;
+}
+
+.ranking-table thead,
+.ranking-table-scroll {
+  display: block;
+  padding-right: 10px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.ranking-table thead {
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.ranking-table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: none;
+  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
+}
+
+.ranking-table tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-inline: 8px;
+}
+
+.ranking-table thead tr {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.ranking-table th {
+  padding: 6px 0;
+  color: #555;
+  font-weight: 600;
+  text-align: left;
+}
+
+.ranking-table th:last-child,
+.ranking-table td:last-child {
+  text-align: right;
+}
+
+.ranking-table th button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ranking-table td {
+  padding: 5px 0;
+}
+
+.ranking-table-row {
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.ranking-row:hover, .ranking-table-row:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.ranking-table-country {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 0 7px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ranking-table td.ranking-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #555;
+}

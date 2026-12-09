@@ -40,3 +40,23 @@ button, select, input, textarea {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+.country-flash {
+  animation: country-flash 900ms ease-in-out both;
+}
+
+@keyframes country-flash {
+  0%, 100% { opacity: 0; }
+  40%, 60% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .country-flash {
+    animation: country-flash-static 900ms step-end both;
+  }
+
+  @keyframes country-flash-static {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+}

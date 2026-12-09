@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as d3 from 'd3'
 import WorldMap from './components/WorldMap.jsx'
 import CountryTrend from './components/CountryTrend.jsx'
+import CountryTooltip from './components/CountryTooltip.jsx'
+import CompoundPercentiles from './components/CompoundPercentiles.jsx'
 import MetricSidebar from './components/MetricSidebar.jsx'
 
 const dataPath = `${import.meta.env.BASE_URL}data/`
@@ -67,6 +69,7 @@ export default function App() {
   const [focusedRange, setFocusedRange] = useState(null)
   const [indicator, setIndicator] = useState('alcohol')
   const sidebarRef = useRef(null)
+  const mapNavigationRef = useRef(null)
   const metric = metrics[indicator]
   const year = 2020
 
@@ -117,8 +120,16 @@ export default function App() {
     }
   }, [data, indicator, year])
 
+  const rangeIndex = useMemo(() => {
+    const domain = metric.domain ?? d3.scaleLinear().domain([0, d3.max(values.values()) || 1]).nice(4).domain()
+    return d3.scaleQuantize(domain, d3.range(5)).unknown(null)
+  }, [metric, values])
+
   if (error) return <p role="alert">Unable to load map data.</p>
   if (!data) return null
+  const compoundScore = indicator === 'compound' && hoveredCountry
+    ? data.compoundScores.find(row => row.iso3 === hoveredCountry.iso3 && row.year === year)
+    : null
 
   return (
     <>
@@ -126,7 +137,7 @@ export default function App() {
         world={data.world}
         values={values}
         colors={metric.colors}
-        domain={metric.domain}
+        rangeIndex={rangeIndex}
         hoveredCountry={hoveredCountry}
         onCountryHover={setHoveredCountry}
         focusedRange={focusedRange}
@@ -134,11 +145,17 @@ export default function App() {
         label={`${metric.name} by country in ${year}`}
         unit={metric.unit}
         sidebarRef={sidebarRef}
+        navigationRef={mapNavigationRef}
       />
       <MetricSidebar
         sidebarRef={sidebarRef}
+        world={data.world}
+        values={values}
+        rangeIndex={rangeIndex}
+        focusedRange={focusedRange}
         metrics={metrics}
         indicator={indicator}
+        onCountrySelect={code => mapNavigationRef.current?.flyToCountry(code)}
         onIndicatorChange={next => {
           if (next === indicator) return
           setIndicator(next)
@@ -146,16 +163,28 @@ export default function App() {
           setHoveredCountry(null)
         }}
       />
-      {hoveredCountry && indicator !== 'compound' && (
-        <CountryTrend
+      {hoveredCountry && (indicator !== 'compound' || compoundScore) && (
+        <CountryTooltip
           country={hoveredCountry.name}
           flagCode={hoveredCountry.flagCode}
-          observations={trends.get(hoveredCountry.iso3) ?? []}
-          metric={metric}
-          year={year}
           pointer={hoveredCountry.pointer}
           sidebarRef={sidebarRef}
-        />
+        >
+          {indicator === 'compound' ? (
+            <CompoundPercentiles
+              country={hoveredCountry.name}
+              score={compoundScore}
+              metrics={metrics}
+            />
+          ) : (
+            <CountryTrend
+              country={hoveredCountry.name}
+              observations={trends.get(hoveredCountry.iso3) ?? []}
+              metric={metric}
+              year={year}
+            />
+          )}
+        </CountryTooltip>
       )}
     </>
   )

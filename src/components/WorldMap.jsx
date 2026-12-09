@@ -1,22 +1,25 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as d3 from 'd3'
 import MapLegend from './MapLegend.jsx'
 import MapZoomControls from './MapZoomControls.jsx'
+import { noDataColor as noData } from '../mapColors.js'
+import { getCountryInfo } from '../countryInfo.js'
 
 const initialZoom = 1.3
 const minZoom = 1
 const maxZoom = 8
-const noData = '#dedede'
 const inertiaDuration = 220
 const maxInertiaDistance = 80
 
-export default function WorldMap({ world, values, colors, domain, label, unit, hoveredCountry, onCountryHover, focusedRange, onRangeFocus, sidebarRef }) {
+export default function WorldMap({ world, values, colors, rangeIndex, label, unit, hoveredCountry, onCountryHover, focusedRange, onRangeFocus, sidebarRef, navigationRef }) {
   const svgRef = useRef(null)
   const mapRef = useRef(null)
   const zoomRef = useRef(null)
   const zoomTargetRef = useRef(null)
   const navigatingRef = useRef(false)
   const [size, setSize] = useState(null)
+  const [flash, setFlash] = useState(null)
+  const flashId = useRef(0)
   const [zoomLimits, setZoomLimits] = useState({ min: false, max: false })
 
   useEffect(() => {
@@ -48,27 +51,25 @@ export default function WorldMap({ world, values, colors, domain, label, unit, h
       const { properties } = country
       return {
         id: properties.ADM0_A3,
-        code: properties.ISO_A3 === '-99' ? properties.ADM0_A3 : properties.ISO_A3,
-        name: properties.NAME_EN || properties.NAME,
-        flagCode: [properties.ISO_A2, properties.ISO_A2_EH].find(code => /^[A-Z]{2}$/.test(code))?.toLowerCase(),
+        ...getCountryInfo(properties),
         path: path(country),
+        geometry: country.geometry,
       }
     })
 
-    return { worldWidth, worldHeight, shapes }
+    return { worldWidth, worldHeight, shapes, path }
   }, [world, size])
 
   const color = useMemo(() => {
-    const valueDomain = domain ?? d3.scaleLinear().domain([0, d3.max(values.values()) || 1]).nice(4).domain()
     return d3.scaleSequential(d3.piecewise(d3.interpolateRgb, colors))
-      .domain(valueDomain).clamp(true).unknown(noData)
-  }, [values, colors, domain])
-  const rangeIndex = d3.scaleQuantize(color.domain(), d3.range(5)).unknown(null)
+      .domain(rangeIndex.domain()).clamp(true).unknown(noData)
+  }, [colors, rangeIndex])
   const ranges = rangeIndex.range().map(i => {
     const [min, max] = rangeIndex.invertExtent(i)
     return { min, max }
   })
-  const hoveredFill = hoveredCountry ? d3.interpolateRgb(color(values.get(hoveredCountry.iso3)), 'white')(0.3) : null
+  const highlightFill = code => d3.interpolateRgb(color(values.get(code)), 'white')(0.3)
+  const hoveredFill = hoveredCountry ? highlightFill(hoveredCountry.iso3) : null
 
   function focusRange(range) {
     if (hoveredCountry && range !== null && rangeIndex(values.get(hoveredCountry.iso3)) !== range) {
@@ -105,6 +106,45 @@ export default function WorldMap({ world, values, colors, domain, label, unit, h
         .on('end.controls interrupt.controls cancel.controls', () => { zoomTargetRef.current = null })
     }
   }
+
+  useImperativeHandle(navigationRef, () => ({
+    flyToCountry(code) {
+      const shape = layout?.shapes.find(shape => shape.code === code)
+      const zoom = zoomRef.current
+      if (!shape || !zoom) return
+
+      const geometry = shape.geometry
+      const mainland = geometry.type === 'MultiPolygon'
+        ? d3.greatest(geometry.coordinates.map(coordinates => ({ type: 'Polygon', coordinates })), d3.geoArea)
+        : geometry
+      const [[left, top], [right, bottom]] = layout.path.bounds(mainland)
+      const { width, height } = size
+      const sidebarWidth = Math.max(0, sidebarRef.current?.getBoundingClientRect().right ?? 0)
+      const center = [(width + sidebarWidth) / 2, height / 2]
+      const k = Math.max(minZoom, Math.min(maxZoom,
+        0.8 * Math.min((width - sidebarWidth) / (right - left), height / (bottom - top))))
+
+      const svg = d3.select(svgRef.current).interrupt()
+      const current = d3.zoomTransform(svgRef.current)
+      const x = (left + right) / 2
+      const wrappedX = x + Math.round((current.invertX(center[0]) - x) / layout.worldWidth) * layout.worldWidth
+      const target = zoom.constrain()(d3.zoomIdentity
+        .translate(center[0] - wrappedX * k, center[1] - (top + bottom) / 2 * k)
+        .scale(k), [[0, 0], [width, height]], zoom.translateExtent())
+
+      const highlight = () => setFlash({ code, id: ++flashId.current })
+      setFlash(null)
+      onCountryHover(null)
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        svg.call(zoom.transform, target, center)
+        highlight()
+      } else {
+        svg.transition().duration(750).ease(d3.easeCubicInOut)
+          .call(zoom.transform, target, center)
+          .on('end.fly', highlight)
+      }
+    },
+  }))
 
   useLayoutEffect(() => {
     if (!layout) return
@@ -202,15 +242,14 @@ export default function WorldMap({ world, values, colors, domain, label, unit, h
               <g key={copy} transform={`translate(${copy * layout.worldWidth},0)`}>
                 {layout.shapes.map(shape => {
                   const value = values.get(shape.code)
-                  const fill = color(value)
                   const inRange = focusedRange === null || rangeIndex(value) === focusedRange
+                  const fill = inRange ? color(value) : d3.interpolateRgb(color(value), 'white')(0.8)
                   const selectable = value != null && inRange
                   return (
                     <path
                       key={shape.id}
                       d={shape.path}
                       fill={selectable && hoveredCountry?.iso3 === shape.code ? hoveredFill : fill}
-                      opacity={inRange ? 1 : 0.2}
                       pointerEvents={selectable ? 'visiblePainted' : 'none'}
                       vectorEffect="non-scaling-stroke"
                       aria-label={shape.name}
@@ -220,6 +259,18 @@ export default function WorldMap({ world, values, colors, domain, label, unit, h
                     />
                   )
                 })}
+                {flash && (
+                  <path
+                    key={flash.id}
+                    className="country-flash"
+                    d={layout.shapes.find(shape => shape.code === flash.code)?.path}
+                    fill={highlightFill(flash.code)}
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="none"
+                    aria-hidden="true"
+                    onAnimationEnd={() => setFlash(current => current === flash ? null : current)}
+                  />
+                )}
               </g>
             ))}
           </g>

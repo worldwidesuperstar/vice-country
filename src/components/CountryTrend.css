@@ -21,13 +21,6 @@
   font-size: 14px;
 }
 
-.country-trend .country-flag {
-  width: 20px;
-  height: 15px;
-  flex-shrink: 0;
-  background-color: #dedede;
-}
-
 .country-trend svg {
   display: block;
   width: 100%;
